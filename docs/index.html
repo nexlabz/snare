@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Doto:wght@700..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="assets/site.css?v=2e004c8a">
+<link rel="stylesheet" href="assets/site.css?v=4cea7c22">
 <script>/* dark unless the reader picked light; set before first paint so nothing flashes */
 var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}document.documentElement.dataset.theme=t;</script>
 <script type="application/ld+json">
@@ -71,6 +71,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <h1 id="hero-title">Malware that runs the moment you open the project.</h1>
     <p class="hh-lede">It hides in your repository, not your dependencies, so <code>npm audit</code>
     never sees it. snare finds it, kills it and cleans it up.</p>
+    <p class="hh-trust">No account. snare reads your files where they are and never uploads them.</p>
     <div class="cover-actions">
       <a class="cta cta-hot" href="install.html">Install snare</a>
       <a class="cta" href="check.html">Check your machine first</a>
@@ -101,6 +102,18 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <li><span class="rg-n">03</span><b>Running any npm script</b><code>package.json</code></li>
     <li><span class="rg-n">04</span><b>Starting your coding agent</b><code>.claude/settings.json</code></li>
   </ol>
+</section>
+
+<section class="home-band" aria-labelledby="takehome-title">
+  <div class="band-head">
+    <h2 id="takehome-title">A repo from a recruiter?</h2>
+    <a class="band-link" href="docs.html#blocked">When it blocks</a>
+  </div>
+  <p class="band-lede">Fake take-home tests are how most people meet this attack. Your editor's trust
+  prompt is one click away from running it. snare looks first, without cloning, in a few seconds.</p>
+  <div class="panel"><div class="panel-bar"><span class="label">before git clone</span><div class="bar-actions"></div></div>
+    <div class="scroller"><pre>snare gate -- git clone https://github.com/acme/take-home-test</pre></div></div>
+  <p class="note">Check it before you open it. A clean repo gets one line, <code>clean — safe to run</code>. It reports malware, not every CVE in your dependency tree.</p>
 </section>
 
 <section class="home-band" aria-labelledby="solve-title">
