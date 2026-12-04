@@ -1056,3 +1056,6 @@ details.older > summary:hover{border-color:var(--ink)}
 .report-form .rf-check{display:flex;align-items:center;gap:10px;font-family:var(--body);font-size:.95rem;color:var(--ink)}
 .rf-check input{width:18px;height:18px;min-height:0;accent-color:var(--accent)}
 .report-form .cta{justify-self:start;cursor:pointer;border:0}
+.hh-trust{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-top:12px;max-width:52ch}
+.band-lede{color:var(--muted);max-width:60ch;margin-bottom:18px}
+.home-band .note{margin-top:12px}
