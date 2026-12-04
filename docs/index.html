@@ -110,7 +110,8 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <a class="band-link" href="docs.html#blocked">When it blocks</a>
   </div>
   <p class="band-lede">Fake take-home tests are how most people meet this attack. Your editor's trust
-  prompt is one click away from running it. snare looks first, without cloning, in a few seconds.</p>
+  prompt is one click away from running it. snare clones it into quarantine and scans it there first.
+  Your real clone only happens if it is clean.</p>
   <div class="panel"><div class="panel-bar"><span class="label">before git clone</span><div class="bar-actions"></div></div>
     <div class="scroller"><pre>snare gate -- git clone https://github.com/acme/take-home-test</pre></div></div>
   <p class="note">Check it before you open it. A clean repo gets one line, <code>clean — safe to run</code>. It reports malware, not every CVE in your dependency tree.</p>
