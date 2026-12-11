@@ -803,6 +803,25 @@ PRUNE = {"node_modules", ".git", ".next", ".nuxt", ".turbo", ".svelte-kit",
          "target", ".terraform"}
 PRUNE_REL = {".claude/worktrees", ".kilo/worktrees", ".cursor/worktrees",
              ".codex/worktrees", ".git/worktrees"}
+# Build output skipped only while git tracks nothing in it. OpenNext for
+# Cloudflare writes .open-next/ (one multi-megabyte minified handler.mjs) and
+# wrangler writes .wrangler/: every build blocked the next command, on code the
+# user's own build had just produced. A copy committed to the repository is a
+# real place to hide a payload, so a tracked one is scanned like anything else.
+GENERATED = {".open-next", ".wrangler"}
+_untracked = {}
+def generated_untracked(rel_dir):
+    if rel_dir not in _untracked:
+        try:
+            p = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+                                "-C", root, "ls-files", "-z", "--", rel_dir],
+                               capture_output=True, timeout=15)
+            _untracked[rel_dir] = p.returncode == 0 and p.stdout == b""
+        except Exception:
+            _untracked[rel_dir] = False
+    return _untracked[rel_dir]
+def pruned(d, r):
+    return d in PRUNE or r in PRUNE_REL or (d in GENERATED and generated_untracked(r))
 MAXDEPTH, MAXDIRS = 6, 20000
 # Files other languages run on their own — on install, test, build or every
 # interpreter start. Each is a route like package.json's scripts.
@@ -837,7 +856,7 @@ for dirpath, dirnames, filenames in os.walk(root):
     keep = []
     for d in dirnames:
         r = d if rel == "." else os.path.join(rel, d)
-        if d in PRUNE or r in PRUNE_REL or depth + 1 > MAXDEPTH or os.path.islink(os.path.join(dirpath, d)):
+        if pruned(d, r) or depth + 1 > MAXDEPTH or os.path.islink(os.path.join(dirpath, d)):
             continue
         keep.append(d)
     dirnames[:] = keep
@@ -864,9 +883,8 @@ srcfiles = []
 for dirpath, dirnames, filenames in os.walk(root):
     rel = os.path.relpath(dirpath, root)
     depth = 0 if rel == "." else rel.count(os.sep) + 1
-    dirnames[:] = [d for d in dirnames if d not in PRUNE and depth + 1 <= 10
-                   and (d if rel == "." else os.path.join(rel, d)) not in PRUNE_REL
-                   and not os.path.islink(os.path.join(dirpath, d))]
+    dirnames[:] = [d for d in dirnames if not pruned(d, d if rel == "." else os.path.join(rel, d))
+                   and depth + 1 <= 10 and not os.path.islink(os.path.join(dirpath, d))]
     for f in filenames:
         if SRC.search(f):
             srcfiles.append((f if rel == "." else os.path.join(rel, f)).replace(os.sep, "/"))
@@ -1172,6 +1190,32 @@ PYROUTES
 
 GATE_ALLOW="$SNARE_HOME/gate-allow"
 
+# A command run from inside build output that git does not track — the
+# .open-next/ or .wrangler/ a Cloudflare build just wrote — is judged by the
+# repository around it, which prunes that output. Scanned as its own tree, the
+# bundle's multi-megabyte minified handler.mjs sat at the top level and read as
+# a dropped payload, so every look at a fresh build was blocked. Tracked build
+# output is not covered: committed, it is a real place to hide one.
+# $1 = dir. Prints the repository top and returns 0, or returns 1.
+_gate_generated_top(){
+  local d top rel part
+  d="$(cd "$1" 2>/dev/null && pwd -P)" || return 1
+  top="$("${GATE_GIT[@]}" -C "$d" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  [ -n "$top" ] || return 1
+  top="$(cd "$top" && pwd -P)" || return 1
+  rel="${d#"$top"/}"; [ "$rel" != "$d" ] || return 1
+  local IFS=/ path=""
+  for part in $rel; do
+    path="${path:+$path/}$part"
+    case "$part" in
+      .open-next|.wrangler)
+        [ -z "$("${GATE_GIT[@]}" -C "$top" ls-files -- "$path" 2>/dev/null | head -1)" ] || return 1
+        printf '%s\n' "$top"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
 # $1=dir  $2=nocache. 0 clean, 1 findings (formatted on stdout), 2 unverified.
 _gate_tree(){
   local dir="$1" lit out rc
@@ -1348,6 +1392,7 @@ _gate_decide(){
     local res=""
     case "$kind" in
       tree)
+              local gtop; gtop="$(_gate_generated_top "$a")" && a="$gtop"
               # Outside a repository there is no committed payload to find,
               # and a package manager reads only this directory's own
               # package.json. Scanning a bare /tmp recursively took 8s and

@@ -7,6 +7,17 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [Unreleased]
+
+### Fixed — a fresh Cloudflare build no longer blocks the next command
+- **Untracked `.open-next/` and `.wrangler/` are judged by their repository.**
+  OpenNext for Cloudflare writes one multi-megabyte minified `handler.mjs`, and
+  a command run from inside that output scanned it as its own tree, where the
+  bundle sat at the top level and read as a dropped payload. Every look at a
+  build its own user had just made was blocked. The gate now scans the
+  repository around untracked build output, and prunes that output there.
+  Build output committed to the repository is still scanned like any code.
+
 ## [1.9.0] — 2026-11-07
 
 ### Changed — `snare update` finishes the job
