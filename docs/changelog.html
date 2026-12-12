@@ -36,7 +36,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
 <header class="bar">
   <div class="bar-in">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>snare</a>
-    <a class="bar-ver" href="changelog.html">v1.9.0</a>
+    <a class="bar-ver" href="changelog.html">v1.9.1</a>
     <nav class="bar-nav" id="bar-nav" aria-label="Primary">
       <a href="attack.html">The attack</a>
       <a href="check.html">Check</a>
@@ -67,6 +67,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <aside class="toc" aria-label="Releases">
     <span class="toc-title">Releases</span>
     <ul>
+      <li><a href="#v1-9-1">1.9.1 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-0">1.9.0 <span class="toc-date">7 Nov 2026</span></a></li>
       <li><a href="#v1-8-0">1.8.0 <span class="toc-date">6 Nov 2026</span></a></li>
       <li><a href="#v1-7-1">1.7.1 <span class="toc-date">6 Nov 2026</span></a></li>
@@ -97,6 +98,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <div class="docs-body">
   
   <div class="jump">
+    <a href="#v1-9-1">1.9.1</a>
     <a href="#v1-9-0">1.9.0</a>
     <a href="#v1-8-0">1.8.0</a>
     <a href="#v1-7-1">1.7.1</a>
@@ -108,7 +110,6 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <a href="#v1-4-1">1.4.1</a>
     <a href="#v1-4-0">1.4.0</a>
     <a href="#v1-3-4">1.3.4</a>
-    <a href="#v1-3-3">1.3.3</a>
   </div>
   <div class="rel-filter" id="rel-filter" role="group" aria-label="Show changes of type" hidden></div>
 
@@ -126,12 +127,28 @@ snare update && snare selftest</pre></div></div>
     </div>
   </section>
 
+<section class="stack" id="v1-9-1">
+  <div class="rel">
+    <div class="rel-head">
+      <h2 class="rel-v">1.9.1</h2>
+      <span class="rel-date">12 Dec 2026</span>
+        <span class="tag now">Current</span>
+      <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.1">Release notes ↗</a>
+    </div>
+    <p class="rel-sum">A fresh Cloudflare build no longer blocks your next command.</p>
+    <div class="rel-group">
+      <h3>Fixed — a fresh Cloudflare build no longer blocks the next command</h3>
+      <ul class="rel-list">
+        <li><strong>Untracked <code>.open-next/</code> and <code>.wrangler/</code> are judged by their repository.</strong> OpenNext for Cloudflare writes one multi-megabyte minified <code>handler.mjs</code>, and a command run from inside that output scanned it as its own tree, where the bundle sat at the top level and read as a dropped payload. Every look at a build its own user had just made was blocked. The gate now scans the repository around untracked build output, and prunes that output there. Build output committed to the repository is still scanned like any code.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 <section class="stack" id="v1-9-0">
   <div class="rel">
     <div class="rel-head">
       <h2 class="rel-v">1.9.0</h2>
       <span class="rel-date">7 Nov 2026</span>
-        <span class="tag now">Current</span>
       <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.0">Release notes ↗</a>
     </div>
     <p class="rel-sum"><code>snare update</code> now restarts the guard and cleans up after itself. And snare tells you when there's a new version, or installs it for you.</p>
@@ -169,6 +186,7 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
+<details class="older"><summary>Show 16 older releases</summary>
 <section class="stack" id="v1-7-1">
   <div class="rel">
     <div class="rel-head">
@@ -186,7 +204,6 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
-<details class="older"><summary>Show 15 older releases</summary>
 <section class="stack" id="v1-7-0">
   <div class="rel">
     <div class="rel-head">
@@ -860,7 +877,7 @@ snare update && snare selftest</pre></div></div>
       excerpts are truncated and defanged.</p></div>
     <div class="fc"><b>Read</b><a href="attack.html">The attack</a><a href="check.html">Check</a><a href="infected.html">If infected</a></div><div class="fc"><b>Use</b><a href="install.html">Install</a><a href="docs.html">Docs</a><a href="changelog.html">Changelog</a></div><div class="fc"><b>Talk</b><a href="community.html">Community</a><a href="security.html">Report a bug</a></div>
   </div>
-  <div class="foot-bar"><span>snare 1.9.0</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
+  <div class="foot-bar"><span>snare 1.9.1</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
 </footer>
 <script src="assets/site.js?v=d0607feb"></script>
 </body>

@@ -7,7 +7,7 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
-## [Unreleased]
+## [1.9.1] — 2026-12-12
 
 ### Fixed — a fresh Cloudflare build no longer blocks the next command
 - **Untracked `.open-next/` and `.wrangler/` are judged by their repository.**
