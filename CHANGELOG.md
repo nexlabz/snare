@@ -7,6 +7,14 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.4] — 2026-12-12
+
+### Security — the alert timeout is a number, nothing else
+- **`SNARE_ALERT_TIMEOUT` reached bash arithmetic unchecked.** Arithmetic
+  evaluates its input, so a crafted value in the environment could run a
+  command. It is now digits only, 1 to 3600, else the default. Selftest
+  covers it.
+
 ## [1.9.3] — 2026-12-12
 
 ### Fixed — nothing can quietly hide a block alert
