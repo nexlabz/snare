@@ -234,6 +234,7 @@ JSON
   _st_gate_decide
   _st_gate_round5
   _st_gate_round6
+  _st_gate_generated
   _st_respond
   _st_never_delete
   _st_agents_consent
@@ -1038,6 +1039,33 @@ _st_shield_fallback(){
     _st_bad "the shell shield still runs npm when its helper is dropped (got: $out)"
   fi
   rm -rf "$d"
+}
+
+# ---------------------------------------------- build output the user's own build wrote
+# OpenNext (Cloudflare) writes .open-next/ with one huge minified handler.mjs,
+# and every build blocked the next command. Untracked, it is skipped; the same
+# file committed to the repository is still a block.
+_st_gate_generated(){
+  local D; D="$(mktemp -d "${TMPDIR:-/tmp}/snaregg.XXXXXX")" || return 0
+  D="$(cd "$D" && pwd)"
+  local r; for r in built committed; do
+    mkdir -p "$D/$r/.open-next/server-functions/default"
+    printf '{"name":"g","scripts":{"build":"next build"}}\n' > "$D/$r/package.json"
+    python3 -I -c "open('$D/$r/.open-next/server-functions/default/handler.mjs','w').write('var _0xabcd=[1];var s=\\\"\\\\u0041\\\";'+'x'*29000)"
+    ( cd "$D/$r" && git init -q && git add package.json && git -c user.email=t@t -c user.name=t commit -qm i ) >/dev/null 2>&1
+  done
+  ( cd "$D/committed" && git add -f .open-next && git -c user.email=t@t -c user.name=t commit -qm build ) >/dev/null 2>&1
+  _stj(){ python3 -I -c 'import json,sys;print(json.dumps({"tool_name":"Bash","cwd":sys.argv[1],"tool_input":{"command":sys.argv[2]}}))' "$1" "$2"; }
+  _sth(){ _stj "$1" "$2" | SNARE_NO_NOTIFY=1 SNARE_HOME="$D/.snare" "$SNARE_ROOT/bin/snare" gate --hook >/dev/null 2>&1; }
+  # Run from inside the output, as an agent measuring the bundle does.
+  local in=.open-next/server-functions/default a b
+  _sth "$D/built/$in" "npm run build"; a=$?; _sth "$D/committed/$in" "npm run build"; b=$?
+  if [ "$a" = 0 ] && [ "$b" = 2 ]; then
+    _st_ok "a command inside untracked .open-next output is judged by its repo; committed output still blocks"
+  else
+    _st_bad "generated build output: untracked rc=$a (want 0), committed rc=$b (want 2)"
+  fi
+  rm -rf "$D"
 }
 
 # ---------------------------------------------- the gate's own bypasses
