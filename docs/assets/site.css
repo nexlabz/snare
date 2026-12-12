@@ -27,7 +27,7 @@
 :root[data-theme="light"]{
   --ground:#E9E7DF; --surface:#F3F1EB; --sunk:#DFDCD2;
   --ink:#161714; --muted:#5A5952; --hair:#D0CDC2; --rail:#B9B6AA;
-  --accent:#B8360A; --accent-soft:#F4DBCD;
+  --accent:#A8300A; --accent-soft:#F4DBCD;
   --term:#7A4E00; --term-soft:#F1E3C6;
   --hl:#FFC774; --hl-blend:multiply;
   --safe:#3E6A2C; --safe-soft:#DDE9D3;
@@ -988,3 +988,5 @@ details.older > summary:hover{border-color:var(--ink)}
 .hh-trust{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-top:12px;max-width:52ch}
 .band-lede{color:var(--muted);max-width:60ch;margin-bottom:18px}
 .home-band .note{margin-top:12px}
+:root[data-theme="light"] .ph-meta span{color:var(--muted)}
+:root[data-theme="light"] .chapters section.chapter::before{-webkit-text-stroke-color:var(--muted)}
