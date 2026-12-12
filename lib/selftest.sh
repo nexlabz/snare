@@ -1087,6 +1087,10 @@ _st_alert(){
     unset SNARE_NO_NOTIFY
     PATH="$D/bin:$PATH"; SNARE_HOME="$D/home"; SNARE_LOGS="$D/home/logs"; SNARE_OS=macos
     export PATH SNARE_HOME
+    # A stale lock naming a live pid that is not an alert must not hide it,
+    # and a link planted at the details script must not be written through.
+    echo $$ > "$D/home/alert-report.pid"
+    echo keep > "$D/victim"; ln -s "$D/victim" "$D/home/show-report.command"
     snare_desktop_notify "$evil" report
     snare_desktop_notify "again" report
     snare_desktop_notify "$evil"
@@ -1098,9 +1102,10 @@ _st_alert(){
   [ -e "$D/pwned" ] && why="${why:+$why; }the injected command ran"
   grep -q "Terminal .*show-report.command" "$D/open" 2>/dev/null || why="${why:+$why; }Show details opened no terminal"
   grep -q 'gate report' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script does not show the report"
+  [ "$(cat "$D/victim" 2>/dev/null)" = keep ] || why="${why:+$why; }the details script was written through a link"
   [ "$(grep -c . "$D/calls" 2>/dev/null)" = 2 ] || why="${why:+$why; }expected 1 dialog + 1 notification, got $(grep -c . "$D/calls" 2>/dev/null) calls"
   if [ -z "$why" ]; then
-    _st_ok "a block alert passes its text as data and its button opens the report in a terminal"
+    _st_ok "a block alert passes its text as data, opens the report in a terminal, and a stale lock cannot hide it"
   else
     _st_bad "block alert: $why"
   fi
