@@ -13,9 +13,13 @@ snare_notify_desktop(){
   local title="$1" msg="$2"
   case "$SNARE_OS" in
     macos)
-      # Escape double quotes for AppleScript.
-      local t="${title//\"/\\\"}" m="${msg//\"/\\\"}"
-      osascript -e "display notification \"$m\" with title \"$t\"" >/dev/null 2>&1 ;;
+      # Title and message are arguments, never AppleScript source.
+      osascript - "$title" "$msg" >/dev/null 2>&1 <<'AS'
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv)
+end run
+AS
+      ;;
     linux|wsl)
       command -v notify-send >/dev/null 2>&1 && notify-send "$title" "$msg" >/dev/null 2>&1 ;;
   esac

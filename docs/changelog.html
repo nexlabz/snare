@@ -36,7 +36,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
 <header class="bar">
   <div class="bar-in">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>snare</a>
-    <a class="bar-ver" href="changelog.html">v1.9.1</a>
+    <a class="bar-ver" href="changelog.html">v1.9.2</a>
     <nav class="bar-nav" id="bar-nav" aria-label="Primary">
       <a href="attack.html">The attack</a>
       <a href="check.html">Check</a>
@@ -67,6 +67,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <aside class="toc" aria-label="Releases">
     <span class="toc-title">Releases</span>
     <ul>
+      <li><a href="#v1-9-2">1.9.2 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-1">1.9.1 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-0">1.9.0 <span class="toc-date">7 Nov 2026</span></a></li>
       <li><a href="#v1-8-0">1.8.0 <span class="toc-date">6 Nov 2026</span></a></li>
@@ -98,6 +99,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <div class="docs-body">
   
   <div class="jump">
+    <a href="#v1-9-2">1.9.2</a>
     <a href="#v1-9-1">1.9.1</a>
     <a href="#v1-9-0">1.9.0</a>
     <a href="#v1-8-0">1.8.0</a>
@@ -109,7 +111,6 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <a href="#v1-4-2">1.4.2</a>
     <a href="#v1-4-1">1.4.1</a>
     <a href="#v1-4-0">1.4.0</a>
-    <a href="#v1-3-4">1.3.4</a>
   </div>
   <div class="rel-filter" id="rel-filter" role="group" aria-label="Show changes of type" hidden></div>
 
@@ -127,12 +128,35 @@ snare update && snare selftest</pre></div></div>
     </div>
   </section>
 
+<section class="stack" id="v1-9-2">
+  <div class="rel">
+    <div class="rel-head">
+      <h2 class="rel-v">1.9.2</h2>
+      <span class="rel-date">12 Dec 2026</span>
+        <span class="tag now">Current</span>
+      <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.2">Release notes ↗</a>
+    </div>
+    <p class="rel-sum">The block alert now tells you what happened and what to do.</p>
+    <div class="rel-group">
+      <h3>Fixed — the block alert now leads somewhere</h3>
+      <ul class="rel-list">
+        <li><strong>"Show details" opens the report and the next steps.</strong> Clicking the "FIRE ON THE MOUNTAIN" alert opened Script Editor's file picker on macOS and nothing on Linux ([#74](https://github.com/nexlabz/snare/issues/74)). The alert is now a dialog with one button, <strong>Show details</strong>, which opens a terminal on what snare caught, what to do next (<code>snare gate allow</code> or <code>snare respond</code>), and a prompt to do it in. On Linux it uses a notification action, or zenity or kdialog; where none exists the alert names the command. The guard's "killed a process" alert opens <code>snare guard origins</code> the same way.</li>
+        <li><strong>One alert at a time.</strong> An agent retrying a blocked command no longer stacks a dialog per attempt.</li>
+      </ul>
+    </div>
+    <div class="rel-group">
+      <h3>Security — alert text is no longer run as script</h3>
+      <ul class="rel-list">
+        <li><strong>A blocked command could run as AppleScript.</strong> The alert spliced the command into <code>osascript</code> source, so a command containing a double quote ended the string and ran the rest; on Windows the same held for PowerShell. The text is now passed as an argument and never as source. Reproduced before the fix (the injected <code>touch</code> ran) and after (it did not); selftest covers it. 138 checks.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 <section class="stack" id="v1-9-1">
   <div class="rel">
     <div class="rel-head">
       <h2 class="rel-v">1.9.1</h2>
       <span class="rel-date">12 Dec 2026</span>
-        <span class="tag now">Current</span>
       <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.1">Release notes ↗</a>
     </div>
     <p class="rel-sum">A fresh Cloudflare build no longer blocks your next command.</p>
@@ -168,6 +192,7 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
+<details class="older"><summary>Show 17 older releases</summary>
 <section class="stack" id="v1-8-0">
   <div class="rel">
     <div class="rel-head">
@@ -186,7 +211,6 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
-<details class="older"><summary>Show 16 older releases</summary>
 <section class="stack" id="v1-7-1">
   <div class="rel">
     <div class="rel-head">
@@ -877,7 +901,7 @@ snare update && snare selftest</pre></div></div>
       excerpts are truncated and defanged.</p></div>
     <div class="fc"><b>Read</b><a href="attack.html">The attack</a><a href="check.html">Check</a><a href="infected.html">If infected</a></div><div class="fc"><b>Use</b><a href="install.html">Install</a><a href="docs.html">Docs</a><a href="changelog.html">Changelog</a></div><div class="fc"><b>Talk</b><a href="community.html">Community</a><a href="security.html">Report a bug</a></div>
   </div>
-  <div class="foot-bar"><span>snare 1.9.1</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
+  <div class="foot-bar"><span>snare 1.9.2</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
 </footer>
 <script src="assets/site.js?v=d0607feb"></script>
 </body>

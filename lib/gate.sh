@@ -1778,8 +1778,9 @@ sys.stdout.write(c + "\0" + (d.get("cwd") or "") + "\0")
   rm -rf "$SNARE_GATE_TMP"
   [ "$rc" = 0 ] && return 0
   printf '%s\n' "$verdict" | grep -q 'supply-chain payload' && kind=payload || kind=unverified
-  [ "$kind" = payload ] && snare_desktop_notify "FIRE ON THE MOUNTAIN: an agent tried to run code carrying a payload. Command blocked."
+  # Banner first: it writes the report the alert's "Show details" opens.
   _gate_banner "$cmd" "$verdict" "$kind" "$cwd" >&2
+  [ "$kind" = payload ] && snare_desktop_notify "FIRE ON THE MOUNTAIN: snare stopped an agent running code that looks like malware. Nothing was run." report
   return 2
 }
 
@@ -1796,8 +1797,8 @@ cmd_gate(){
         grn "  clean — safe to run: $cmd"; return 0
       fi
       printf '%s\n' "$verdict" | grep -q 'supply-chain payload' && kind=payload || kind=unverified
-      [ "$kind" = payload ] && snare_desktop_notify "FIRE ON THE MOUNTAIN: snare blocked $cmd"
       _gate_banner "$cmd" "$verdict" "$kind" >&2
+      [ "$kind" = payload ] && snare_desktop_notify "FIRE ON THE MOUNTAIN: snare blocked $cmd" report
       return 1 ;;
     allow)   shift; _gate_allow "$@" ;;
     allowed) _gate_allowed ;;

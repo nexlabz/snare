@@ -390,13 +390,179 @@ snare_open(){ # open a URL/file in the desktop default handler
   esac
 }
 
-snare_desktop_notify(){ # $1=message
+# ---- desktop alerts -------------------------------------------------------
+# An alert has to lead somewhere. `osascript display notification` belongs to
+# Script Editor, so clicking it opened Script Editor's file picker; notify-send
+# without an action opened nothing. Both left a person told "FIRE ON THE
+# MOUNTAIN" with nowhere to go (#74). So an alert that has details behind it is
+# a dialog with one button, "Show details", which opens a terminal on what was
+# caught and what to do next, and leaves a prompt there to do it in.
+#
+# The message is DATA. It carries the blocked command, which whoever wrote the
+# repository can influence, so it is passed as an argument (or an environment
+# variable) and never spliced into AppleScript or PowerShell source: a double
+# quote in it used to end the string and run the rest as script.
+
+_snare_alert_text(){ # $1=message → one line, printable, at most 300 chars
+  printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' ' ' | cut -c1-300
+}
+
+# Writes the script the "Show details" button runs. $1=report|guard. Prints its path.
+# Nothing from the alert goes into it: it only runs this install's own snare.
+_snare_details_script(){
+  local kind="$1" f="$SNARE_HOME/show-$1.command" snare="$SNARE_ROOT/bin/snare"
+  mkdir -p "$SNARE_HOME" 2>/dev/null || return 1
+  {
+    echo '#!/bin/bash'
+    echo 'clear'
+    printf 'SNARE=%q\n' "$snare"
+    if [ "$kind" = guard ]; then
+      cat <<'EOS'
+echo "snare killed a process that matched the malware it watches for."
+echo
+echo "== Where it came from (the file to clean) =="
+"$SNARE" guard origins 2>&1 | tail -30
+echo
+echo "== What to do next, in this order =="
+echo "  1. snare rotate     change your tokens and keys first: stealing them is what this malware is for"
+echo "  2. snare doctor     check this machine for anything left behind"
+echo "  3. snare respond    let snare walk you through the clean-up"
+EOS
+    else
+      cat <<'EOS'
+"$SNARE" gate report 2>&1
+echo
+echo "== What to do next =="
+echo "  Nothing was run. snare stopped the command before it started."
+echo "  1. Read each file listed above, in full. This is a suspicion, not a proof."
+echo "  2. If it is yours and harmless:   snare gate allow"
+echo "  3. If it is not, or you are not sure:   snare respond"
+EOS
+    fi
+    cat <<'EOS'
+echo
+echo "You can type those commands here. Close the window when you are done."
+exec "${SHELL:-/bin/bash}" -l
+EOS
+  } > "$f" 2>/dev/null || return 1
+  chmod 700 "$f" 2>/dev/null
+  printf '%s\n' "$f"
+}
+
+# Opens a terminal window running $1. Returns 1 if no terminal could be opened.
+_snare_open_terminal(){
+  local f="$1" t
+  case "$SNARE_OS" in
+    macos) open -a Terminal "$f" >/dev/null 2>&1 ;;
+    linux|wsl)
+      for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal kitty alacritty foot xterm; do
+        command -v "$t" >/dev/null 2>&1 || continue
+        case "$t" in
+          gnome-terminal) "$t" -- "$f" >/dev/null 2>&1 & ;;
+          kitty|foot)     "$t" "$f" >/dev/null 2>&1 & ;;
+          *)              "$t" -e "$f" >/dev/null 2>&1 & ;;
+        esac
+        return 0
+      done
+      return 1 ;;
+    *) return 1 ;;
+  esac
+}
+
+# The dialog itself: blocks until answered, so callers run it in the background.
+# Prints "details" when the person asked for them.
+_snare_alert_dialog(){ # $1=text
+  case "$SNARE_OS" in
+    macos)
+      osascript - "$1" "${SNARE_ALERT_TIMEOUT:-900}" 2>/dev/null <<'AS'
+on run argv
+  try
+    beep
+    set r to display dialog (item 1 of argv) with title "snare" buttons {"Dismiss", "Show details"} default button "Show details" with icon stop giving up after ((item 2 of argv) as integer)
+    if button returned of r is "Show details" then return "details"
+  end try
+  return ""
+end run
+AS
+      ;;
+    linux|wsl)
+      if command -v notify-send >/dev/null 2>&1 && notify-send --help 2>&1 | grep -q -- '--action'; then
+        notify-send -u critical -A "details=Show details" "snare" "$1" 2>/dev/null
+      elif command -v zenity >/dev/null 2>&1; then
+        zenity --question --title=snare --no-markup --width=420 --ok-label="Show details" \
+               --cancel-label=Dismiss --text="$1" >/dev/null 2>&1 && echo details
+      elif command -v kdialog >/dev/null 2>&1; then
+        kdialog --title snare --warningyesno "$1" --yes-label "Show details" --no-label Dismiss \
+                >/dev/null 2>&1 && echo details
+      else
+        return 1
+      fi ;;
+    *) return 1 ;;
+  esac
+}
+
+# Shows the dialog and acts on the answer. Runs detached. $1=kind $2=text $3=script [$4=os]
+_snare_alert_worker(){
+  [ -n "${4:-}" ] && SNARE_OS="$4"
+  local lock="$SNARE_HOME/alert-$1.pid"
+  echo $$ > "$lock" 2>/dev/null
+  # shellcheck disable=SC2064  # expand now: $lock is local and gone by EXIT
+  trap "rm -f $(printf '%q' "$lock")" EXIT
+  if [ "$(_snare_alert_dialog "$2")" = details ]; then
+    _snare_open_terminal "$3" || snare_open "$( [ "$1" = report ] && echo "$SNARE_LOGS/last-block.txt" || echo "$SNARE_LOGS/guard.log")"
+  fi
+}
+
+snare_desktop_notify(){ # $1=message  [$2=report|guard: offer "Show details"]
   # selftest exercises the alarms on purpose; it must not raise real ones.
   [ -n "${SNARE_NO_NOTIFY:-}" ] && return 0
+  local msg kind="${2:-}" hint="" script lock
+  msg="$(_snare_alert_text "$1")"
+  case "$kind" in
+    report) hint="snare gate report" ;;
+    guard)  hint="snare guard origins" ;;
+  esac
+
+  if [ -n "$hint" ] && script="$(_snare_details_script "$kind")"; then
+    # One dialog at a time: an agent retrying a blocked command must not
+    # stack twenty of them. The report it opens is always the latest.
+    lock="$SNARE_HOME/alert-$kind.pid"
+    if [ -s "$lock" ] && kill -0 "$(cat "$lock" 2>/dev/null)" 2>/dev/null; then return 0; fi
+    case "$SNARE_OS" in
+      macos|linux|wsl)
+        # The dialog outlives this command, and a harness that kills the
+        # hook's process group must not take it down with it: start it in its
+        # own session. Message and kind travel as arguments.
+        if command -v python3 >/dev/null 2>&1; then
+          SNARE_HOME="$SNARE_HOME" python3 -I -c 'import os,sys
+try: os.setsid()
+except OSError: pass
+os.execv(sys.argv[1], sys.argv[1:])' /bin/bash -c '. "$1"; _snare_alert_worker "$2" "$3" "$4" "$5"' _ \
+            "$SNARE_ROOT/lib/common.sh" "$kind" "$msg  Details: $hint" "$script" "$SNARE_OS" </dev/null >/dev/null 2>&1 &
+        else
+          ( _snare_alert_worker "$kind" "$msg  Details: $hint" "$script" ) </dev/null >/dev/null 2>&1 &
+        fi
+        echo $! > "$lock" 2>/dev/null
+        # No dialog tool on this desktop: fall through to a plain notification
+        # that at least names the command.
+        if [ "$SNARE_OS" != macos ] && ! { command -v notify-send >/dev/null 2>&1 && notify-send --help 2>&1 | grep -q -- '--action'; } \
+           && ! command -v zenity >/dev/null 2>&1 && ! command -v kdialog >/dev/null 2>&1; then
+          command -v notify-send >/dev/null 2>&1 && notify-send -u critical "snare" "$msg  Details: run $hint in a terminal" >/dev/null 2>&1
+        fi
+        return 0 ;;
+    esac
+  fi
+
+  [ -n "$hint" ] && msg="$msg  Details: run $hint in a terminal"
   case "$SNARE_OS" in
-    macos) osascript -e "display notification \"$1\" with title \"snare\" sound name \"Basso\"" >/dev/null 2>&1 ;;
-    linux|wsl) command -v notify-send >/dev/null && notify-send -u critical "snare" "$1" >/dev/null 2>&1 ;;
-    windows) powershell.exe -NoProfile -Command "[void][System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms');[System.Windows.Forms.MessageBox]::Show('$1','snare')" >/dev/null 2>&1 ;;
+    macos) osascript - "$msg" >/dev/null 2>&1 <<'AS'
+on run argv
+  display notification (item 1 of argv) with title "snare" sound name "Basso"
+end run
+AS
+      ;;
+    linux|wsl) command -v notify-send >/dev/null 2>&1 && notify-send -u critical "snare" "$msg" >/dev/null 2>&1 ;;
+    windows) SNARE_ALERT_TEXT="$msg" powershell.exe -NoProfile -Command "[void][System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms');[System.Windows.Forms.MessageBox]::Show(\$env:SNARE_ALERT_TEXT,'snare')" >/dev/null 2>&1 ;;
   esac
   return 0
 }

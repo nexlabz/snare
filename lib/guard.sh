@@ -151,7 +151,7 @@ guard_handle(){ # $1=pid $2=reason $3=cmd
   fi
   if guard_kill_tree "$pid"; then
     echo "  KILLED" | tee -a "$SNARE_LOGS/guard.log"
-    snare_desktop_notify "Killed $pid ($reason)"
+    snare_desktop_notify "snare killed a process that matched known malware (pid $pid: $reason)." guard
   else
     echo "  kill failed (already gone?)" | tee -a "$SNARE_LOGS/guard.log"
   fi
