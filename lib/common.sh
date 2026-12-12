@@ -484,7 +484,7 @@ _snare_open_terminal(){
 _snare_alert_dialog(){ # $1=text
   case "$SNARE_OS" in
     macos)
-      osascript - "$1" "${SNARE_ALERT_TIMEOUT:-900}" 2>/dev/null <<'AS'
+      osascript - "$1" "$(_snare_alert_timeout)" 2>/dev/null <<'AS'
 on run argv
   try
     beep
@@ -511,6 +511,17 @@ AS
   esac
 }
 
+# How long the dialog stays up, in seconds. SNARE_ALERT_TIMEOUT comes from the
+# environment and ends up in bash arithmetic, which EVALUATES what it is given
+# (a[$(cmd)] runs cmd): digits only, 1 to 3600, anything else is the default.
+_snare_alert_timeout(){
+  local t="${SNARE_ALERT_TIMEOUT:-900}"
+  case "$t" in ''|*[!0-9]*) t=900 ;; esac
+  [ "${#t}" -le 4 ] || t=900
+  t=$((10#$t)); [ "$t" -ge 1 ] && [ "$t" -le 3600 ] || t=900
+  echo "$t"
+}
+
 # Is the dialog this lock names still on screen? $1=lock file. Any doubt → 1.
 _snare_alert_open(){
   local pid args
@@ -518,8 +529,11 @@ _snare_alert_open(){
   pid="$(head -c 16 "$1" 2>/dev/null | tr -cd '0-9')"
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
   # Older than the dialog can live: left behind by a killed worker.
-  [ -z "$(find "$1" -mmin "+$(( ${SNARE_ALERT_TIMEOUT:-900} / 60 + 2 ))" 2>/dev/null)" ] || return 1
+  [ -z "$(find "$1" -mmin "+$(( $(_snare_alert_timeout) / 60 + 2 ))" 2>/dev/null)" ] || return 1
   args="$(ps -p "$pid" -o args= 2>/dev/null)"
+  # Known limit: a process already running as this user could fake these
+  # arguments to hide the dialog. It could as easily close the dialog itself;
+  # the banner in the terminal and the saved report do not depend on this.
   case "$args" in *_snare_alert_worker*) return 0 ;; esac
   return 1
 }

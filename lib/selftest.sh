@@ -1102,6 +1102,7 @@ _st_alert(){
   [ -e "$D/pwned" ] && why="${why:+$why; }the injected command ran"
   grep -q "Terminal .*show-report.command" "$D/open" 2>/dev/null || why="${why:+$why; }Show details opened no terminal"
   grep -q 'gate report' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script does not show the report"
+  [ "$(SNARE_ALERT_TIMEOUT='a[$(touch '"$D"'/arith)]' _snare_alert_timeout 2>/dev/null)" = 900 ] && [ ! -e "$D/arith" ] || why="${why:+$why; }SNARE_ALERT_TIMEOUT was evaluated"
   [ "$(cat "$D/victim" 2>/dev/null)" = keep ] || why="${why:+$why; }the details script was written through a link"
   [ "$(grep -c . "$D/calls" 2>/dev/null)" = 2 ] || why="${why:+$why; }expected 1 dialog + 1 notification, got $(grep -c . "$D/calls" 2>/dev/null) calls"
   if [ -z "$why" ]; then
