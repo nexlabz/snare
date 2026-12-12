@@ -235,6 +235,7 @@ JSON
   _st_gate_round5
   _st_gate_round6
   _st_gate_generated
+  _st_alert
   _st_respond
   _st_never_delete
   _st_agents_consent
@@ -1064,6 +1065,44 @@ _st_gate_generated(){
     _st_ok "a command inside untracked .open-next output is judged by its repo; committed output still blocks"
   else
     _st_bad "generated build output: untracked rc=$a (want 0), committed rc=$b (want 2)"
+  fi
+  rm -rf "$D"
+}
+
+# ------------------------------------------------- the alert leads somewhere
+# #74: the block alert opened Script Editor on macOS and nothing on Linux, and
+# the blocked command was spliced into AppleScript source, where a double quote
+# ended the string and ran the rest. With a stand-in osascript: the message
+# must arrive as an argument, never in the script text; "Show details" must
+# open a terminal on a script that runs this install's own snare; and a second
+# alert while one is open must not stack another dialog.
+_st_alert(){
+  local D; D="$(mktemp -d "${TMPDIR:-/tmp}/snareal.XXXXXX")" || return 0
+  D="$(cd "$D" && pwd)"; mkdir -p "$D/bin" "$D/home/logs"
+  printf '#!/bin/bash\ncat >> "%s/src"; printf "%%s\\n" "$@" >> "%s/args"; echo x >> "%s/calls"; sleep 1; echo details\n' "$D" "$D" "$D" > "$D/bin/osascript"
+  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/open"\n' "$D" > "$D/bin/open"
+  chmod +x "$D/bin/osascript" "$D/bin/open"
+  local evil='blocked echo " & (do shell script "touch '"$D"'/pwned") & "'
+  (
+    unset SNARE_NO_NOTIFY
+    PATH="$D/bin:$PATH"; SNARE_HOME="$D/home"; SNARE_LOGS="$D/home/logs"; SNARE_OS=macos
+    export PATH SNARE_HOME
+    snare_desktop_notify "$evil" report
+    snare_desktop_notify "again" report
+    snare_desktop_notify "$evil"
+  ) >/dev/null 2>&1
+  sleep 3
+  local why=""
+  grep -q 'do shell script' "$D/src" 2>/dev/null && why="the message reached AppleScript source"
+  grep -q 'do shell script' "$D/args" 2>/dev/null || why="${why:+$why; }the message was not passed as an argument"
+  [ -e "$D/pwned" ] && why="${why:+$why; }the injected command ran"
+  grep -q "Terminal .*show-report.command" "$D/open" 2>/dev/null || why="${why:+$why; }Show details opened no terminal"
+  grep -q 'gate report' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script does not show the report"
+  [ "$(grep -c . "$D/calls" 2>/dev/null)" = 2 ] || why="${why:+$why; }expected 1 dialog + 1 notification, got $(grep -c . "$D/calls" 2>/dev/null) calls"
+  if [ -z "$why" ]; then
+    _st_ok "a block alert passes its text as data and its button opens the report in a terminal"
+  else
+    _st_bad "block alert: $why"
   fi
   rm -rf "$D"
 }

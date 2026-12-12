@@ -7,6 +7,28 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.2] — 2026-12-12
+
+### Fixed — the block alert now leads somewhere
+- **"Show details" opens the report and the next steps.** Clicking the
+  "FIRE ON THE MOUNTAIN" alert opened Script Editor's file picker on macOS and
+  nothing on Linux ([#74](https://github.com/nexlabz/snare/issues/74)). The
+  alert is now a dialog with one button, **Show details**, which opens a
+  terminal on what snare caught, what to do next (`snare gate allow` or
+  `snare respond`), and a prompt to do it in. On Linux it uses a notification
+  action, or zenity or kdialog; where none exists the alert names the command.
+  The guard's "killed a process" alert opens `snare guard origins` the same way.
+- **One alert at a time.** An agent retrying a blocked command no longer
+  stacks a dialog per attempt.
+
+### Security — alert text is no longer run as script
+- **A blocked command could run as AppleScript.** The alert spliced the
+  command into `osascript` source, so a command containing a double quote
+  ended the string and ran the rest; on Windows the same held for PowerShell.
+  The text is now passed as an argument and never as source. Reproduced
+  before the fix (the injected `touch` ran) and after (it did not); selftest
+  covers it. 138 checks.
+
 ## [1.9.1] — 2026-12-12
 
 ### Fixed — a fresh Cloudflare build no longer blocks the next command
