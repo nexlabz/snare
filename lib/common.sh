@@ -412,6 +412,12 @@ _snare_alert_text(){ # $1=message → one line, printable, at most 300 chars
 _snare_details_script(){
   local kind="$1" f="$SNARE_HOME/show-$1.command" snare="$SNARE_ROOT/bin/snare"
   mkdir -p "$SNARE_HOME" 2>/dev/null || return 1
+  # This file gets run, so it is replaced, never written through: a link or a
+  # file someone else left at this path is removed first, and noclobber makes
+  # the write fail rather than follow anything that reappears.
+  [ -O "$SNARE_HOME" ] || return 1
+  rm -f "$f" 2>/dev/null
+  ( umask 077; set -o noclobber
   {
     echo '#!/bin/bash'
     echo 'clear'
@@ -444,7 +450,8 @@ echo
 echo "You can type those commands here. Close the window when you are done."
 exec "${SHELL:-/bin/bash}" -l
 EOS
-  } > "$f" 2>/dev/null || return 1
+  } > "$f" ) 2>/dev/null || return 1
+  [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || return 1
   chmod 700 "$f" 2>/dev/null
   printf '%s\n' "$f"
 }
@@ -457,8 +464,11 @@ _snare_open_terminal(){
     linux|wsl)
       for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal kitty alacritty foot xterm; do
         command -v "$t" >/dev/null 2>&1 || continue
+        # Argument-vector forms only: xfce4-terminal's -e takes ONE string and
+        # re-parses it, which splits a path with a space in it.
         case "$t" in
           gnome-terminal) "$t" -- "$f" >/dev/null 2>&1 & ;;
+          xfce4-terminal) "$t" -x "$f" >/dev/null 2>&1 & ;;
           kitty|foot)     "$t" "$f" >/dev/null 2>&1 & ;;
           *)              "$t" -e "$f" >/dev/null 2>&1 & ;;
         esac
@@ -501,6 +511,19 @@ AS
   esac
 }
 
+# Is the dialog this lock names still on screen? $1=lock file. Any doubt → 1.
+_snare_alert_open(){
+  local pid args
+  [ -f "$1" ] && [ ! -L "$1" ] || return 1
+  pid="$(head -c 16 "$1" 2>/dev/null | tr -cd '0-9')"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+  # Older than the dialog can live: left behind by a killed worker.
+  [ -z "$(find "$1" -mmin "+$(( ${SNARE_ALERT_TIMEOUT:-900} / 60 + 2 ))" 2>/dev/null)" ] || return 1
+  args="$(ps -p "$pid" -o args= 2>/dev/null)"
+  case "$args" in *_snare_alert_worker*) return 0 ;; esac
+  return 1
+}
+
 # Shows the dialog and acts on the answer. Runs detached. $1=kind $2=text $3=script [$4=os]
 _snare_alert_worker(){
   [ -n "${4:-}" ] && SNARE_OS="$4"
@@ -527,7 +550,12 @@ snare_desktop_notify(){ # $1=message  [$2=report|guard: offer "Show details"]
     # One dialog at a time: an agent retrying a blocked command must not
     # stack twenty of them. The report it opens is always the latest.
     lock="$SNARE_HOME/alert-$kind.pid"
-    if [ -s "$lock" ] && kill -0 "$(cat "$lock" 2>/dev/null)" 2>/dev/null; then return 0; fi
+    # The lock may only ever HIDE a duplicate, never an alert: it counts only
+    # if it is younger than the dialog's own timeout and its pid is really an
+    # alert worker. A stale file, a reused pid or anything unreadable means
+    # "show the alert".
+    if _snare_alert_open "$lock"; then return 0; fi
+    rm -f "$lock" 2>/dev/null
     case "$SNARE_OS" in
       macos|linux|wsl)
         # The dialog outlives this command, and a harness that kills the

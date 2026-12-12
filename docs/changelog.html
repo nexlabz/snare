@@ -36,7 +36,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
 <header class="bar">
   <div class="bar-in">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>snare</a>
-    <a class="bar-ver" href="changelog.html">v1.9.2</a>
+    <a class="bar-ver" href="changelog.html">v1.9.3</a>
     <nav class="bar-nav" id="bar-nav" aria-label="Primary">
       <a href="attack.html">The attack</a>
       <a href="check.html">Check</a>
@@ -67,6 +67,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <aside class="toc" aria-label="Releases">
     <span class="toc-title">Releases</span>
     <ul>
+      <li><a href="#v1-9-3">1.9.3 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-2">1.9.2 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-1">1.9.1 <span class="toc-date">12 Dec 2026</span></a></li>
       <li><a href="#v1-9-0">1.9.0 <span class="toc-date">7 Nov 2026</span></a></li>
@@ -99,6 +100,7 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
   <div class="docs-body">
   
   <div class="jump">
+    <a href="#v1-9-3">1.9.3</a>
     <a href="#v1-9-2">1.9.2</a>
     <a href="#v1-9-1">1.9.1</a>
     <a href="#v1-9-0">1.9.0</a>
@@ -110,7 +112,6 @@ var t="dark";try{t=localStorage.getItem("snare-theme")||"dark";}catch(e){}docume
     <a href="#v1-4-3">1.4.3</a>
     <a href="#v1-4-2">1.4.2</a>
     <a href="#v1-4-1">1.4.1</a>
-    <a href="#v1-4-0">1.4.0</a>
   </div>
   <div class="rel-filter" id="rel-filter" role="group" aria-label="Show changes of type" hidden></div>
 
@@ -128,12 +129,30 @@ snare update && snare selftest</pre></div></div>
     </div>
   </section>
 
+<section class="stack" id="v1-9-3">
+  <div class="rel">
+    <div class="rel-head">
+      <h2 class="rel-v">1.9.3</h2>
+      <span class="rel-date">12 Dec 2026</span>
+        <span class="tag now">Current</span>
+      <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.3">Release notes ↗</a>
+    </div>
+    <p class="rel-sum">Hardening for the new block alert.</p>
+    <div class="rel-group">
+      <h3>Fixed — nothing can quietly hide a block alert</h3>
+      <ul class="rel-list">
+        <li><strong>A leftover lock no longer suppresses the alert.</strong> 1.9.2 skipped a new alert while one was open, judging that from a pid file alone; a file left by a killed dialog, with its pid reused, would have hidden the next alert. The lock now counts only if it is fresh and its process is really an alert.</li>
+        <li><strong>The details script is replaced, never written through.</strong> A link at its path is removed first and the write refuses to follow one.</li>
+        <li><strong>xfce4-terminal</strong> is started with an argument list, so a home folder with a space in its name still opens.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 <section class="stack" id="v1-9-2">
   <div class="rel">
     <div class="rel-head">
       <h2 class="rel-v">1.9.2</h2>
       <span class="rel-date">12 Dec 2026</span>
-        <span class="tag now">Current</span>
       <a class="rel-gh" href="https://github.com/nexlabz/snare/releases/tag/v1.9.2">Release notes ↗</a>
     </div>
     <p class="rel-sum">The block alert now tells you what happened and what to do.</p>
@@ -168,6 +187,7 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
+<details class="older"><summary>Show 18 older releases</summary>
 <section class="stack" id="v1-9-0">
   <div class="rel">
     <div class="rel-head">
@@ -192,7 +212,6 @@ snare update && snare selftest</pre></div></div>
     </div>
   </div>
 </section>
-<details class="older"><summary>Show 17 older releases</summary>
 <section class="stack" id="v1-8-0">
   <div class="rel">
     <div class="rel-head">
@@ -901,7 +920,7 @@ snare update && snare selftest</pre></div></div>
       excerpts are truncated and defanged.</p></div>
     <div class="fc"><b>Read</b><a href="attack.html">The attack</a><a href="check.html">Check</a><a href="infected.html">If infected</a></div><div class="fc"><b>Use</b><a href="install.html">Install</a><a href="docs.html">Docs</a><a href="changelog.html">Changelog</a></div><div class="fc"><b>Talk</b><a href="community.html">Community</a><a href="security.html">Report a bug</a></div>
   </div>
-  <div class="foot-bar"><span>snare 1.9.2</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
+  <div class="foot-bar"><span>snare 1.9.3</span><a href="https://github.com/nexlabz/snare">github.com/nexlabz/snare</a></div>
 </footer>
 <script src="assets/site.js?v=d0607feb"></script>
 </body>

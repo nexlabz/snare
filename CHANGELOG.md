@@ -7,6 +7,18 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.3] — 2026-12-12
+
+### Fixed — nothing can quietly hide a block alert
+- **A leftover lock no longer suppresses the alert.** 1.9.2 skipped a new
+  alert while one was open, judging that from a pid file alone; a file left
+  by a killed dialog, with its pid reused, would have hidden the next alert.
+  The lock now counts only if it is fresh and its process is really an alert.
+- **The details script is replaced, never written through.** A link at its
+  path is removed first and the write refuses to follow one.
+- **xfce4-terminal** is started with an argument list, so a home folder with a
+  space in its name still opens.
+
 ## [1.9.2] — 2026-12-12
 
 ### Fixed — the block alert now leads somewhere
