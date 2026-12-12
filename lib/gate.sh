@@ -459,6 +459,7 @@ def handle(argv, depth=0):
     # `snare respond` approves and cleans too, so it is the person's as well
     # (its read-only --status is not).
     if prog == "snare" and (args[:2] in (["gate", "allow"], ["gate", "forget"])
+                            or args[:2] == ["gate", "--once"]
                             or args[:2] == ["agents", "uninstall"]
                             or args[:2] == ["deps", "fix"]
                             or (args[:1] == ["respond"] and args[1:] != ["--status"])):
@@ -1339,7 +1340,7 @@ _gate_pending_add(){ # $1=kind $2=where $3=command $4=dir $5=ref|url
 
 # $1 = command, $2 = cwd. Prints the verdict on stdout. 0 allow, 1 block.
 _gate_decide(){
-  local cmd="$1" cwd="$2" actions kind a b c d rc what seen_top="" out=() blocked=0 cant=0 pkgs=()
+  local cmd="$1" cwd="$2" actions kind a b c d rc what outcome seen_top="" out=() blocked=0 cant=0 pkgs=()
   actions="$(python3 -I -c "$(_gate_py)" "$cmd" "$cwd" "$SNARE_ROOT" 2>/dev/null)" || {
     out+=("could not parse the command, so it was not checked")
     cant=1; }
@@ -1414,9 +1415,15 @@ _gate_decide(){
   fi
   [ "${#out[@]}" -gt 0 ] && printf '%s\n' "${out[@]}"
   if [ "$blocked" = 1 ] || [ "$cant" = 1 ]; then
-    _gate_log "BLOCK $( [ "$blocked" = 1 ] && echo payload || echo unverified ) cwd=$cwd cmd=$cmd"
+    if [ -n "${3:-}" ]; then
+      if [ "$cant" = 1 ]; then printf 'unverified\n' > "$3"
+      else printf 'payload\n' > "$3"; fi
+    fi
+    if [ "$cant" = 1 ]; then outcome=unverified; else outcome=payload; fi
+    _gate_log "BLOCK $outcome cwd=$cwd cmd=$cmd"
     return 1
   fi
+  [ -n "${3:-}" ] && printf 'clean\n' > "$3"
   return 0
 }
 
@@ -1518,12 +1525,19 @@ _gate_under_agent(){
     l="$(ps -o ppid=,comm= -p "$p" 2>/dev/null)" || break
     [ -n "$l" ] || break
     comm="$(printf '%s' "$l" | sed 's/^ *[0-9]* *//')"
-    case "$(basename "$comm")" in
-      claude|claude-code|codex|gemini|aider|cline|kiro|opencode|goose|amp|crush) return 0 ;;
-    esac
+    _gate_agent_process "$comm" && return 0
     p="$(printf '%s' "$l" | awk '{print $1}')"; n=$((n + 1))
   done
   return 1
+}
+
+_gate_agent_process(){
+  case "$(basename "$1")" in
+    claude|claude-code|codex|gemini|aider|cline|kiro|opencode|goose|amp|crush|\
+    copilot|copilot-cli|copilot-runtime|copilot-agent|cursor-agent|windsurf|roo-code)
+      return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 _gate_person_only(){ # $1 = what is being attempted
@@ -1538,6 +1552,71 @@ _gate_person_only(){ # $1 = what is being attempted
     return 1
   fi
   return 0
+}
+
+_gate_terminal_text(){
+  python3 -I -c 'import sys, unicodedata
+s = sys.stdin.read()
+sys.stdout.write("".join(
+    c if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf", "Cs"}
+    else ("\\u%04x" if ord(c) <= 0xffff else "\\U%08x") % ord(c)
+    for c in s
+))'
+}
+
+_gate_once_run(){
+  [ "$#" -gt 0 ] || die "usage: snare gate --once -- <command> [args...]"
+
+  local cmd tmp status rc verdict answer
+  printf -v cmd '%q ' "$@"
+  cmd="${cmd% }"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/snareonce.XXXXXX")" || {
+    red "  could not create a temporary directory"; return 1; }
+
+  if _gate_decide "$cmd" "$PWD" "$tmp/status" > "$tmp/verdict"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  status="$(cat "$tmp/status" 2>/dev/null)"
+  verdict="$(cat "$tmp/verdict" 2>/dev/null)"
+
+  if [ "$status" = unverified ] || { [ "$status" != clean ] && [ "$status" != payload ]; }; then
+    _gate_report_write "$cmd" "$verdict" unverified "$PWD"
+    echo "⛔ snare could not verify this, so it did not run:"
+    printf '    %s\n' "$cmd" | _gate_terminal_text
+    printf '%s\n' "$verdict" | grep -v '^@allow ' | _gate_terminal_text
+    echo "Nothing was run. Resolve the scan failure before trying again."
+    echo "Report: $GATE_REPORT"
+    rm -rf "$tmp"
+    return 1
+  fi
+
+  if [ "$status" = payload ]; then
+    echo "snare found suspicious code; review it before deciding:"
+    printf '  command: %s\n' "$cmd" | _gate_terminal_text
+    printf '%s\n' "$verdict" | grep -v '^@allow ' | _gate_terminal_text
+    echo
+    echo "This approval runs only the exact command above now; it does not save an allow rule."
+    echo "Read each flagged file and check its history before approving."
+    printf 'Type RUN ONCE to run this command despite the finding(s): '
+    IFS= read -r answer || answer=""
+    if [ "$answer" != "RUN ONCE" ]; then
+      _gate_log "CANCEL ONCE cwd=$PWD cmd=$cmd"
+      echo "Cancelled; nothing was run."
+      rm -rf "$tmp"
+      return 1
+    fi
+  elif [ "$status" != clean ] || [ "$rc" -ne 0 ]; then
+    rm -rf "$tmp"
+    red "  scan returned an unexpected result; nothing was run"
+    return 1
+  fi
+
+  _gate_log "RUN ONCE cwd=$PWD cmd=$cmd verdict=$status"
+  grn "  $status — running the command once"
+  rm -rf "$tmp"
+  "$@"
 }
 
 # One approval: fingerprint, repository, path. Separate from the prompt so
@@ -1742,6 +1821,12 @@ cmd_gate(){
   case "${1:-}" in
     --hook)        _gate_hook ;;
     --hook=plugin) _gate_hook plugin ;;
+    --once)
+      shift
+      [ "${1:-}" = -- ] || die "usage: snare gate --once -- <command> [args...]"
+      shift
+      _gate_person_only "snare gate --once" || return 1
+      _gate_once_run "$@" ;;
     --)
       shift
       [ $# -gt 0 ] || die "usage: snare gate -- <command>"
@@ -1760,6 +1845,7 @@ cmd_gate(){
     forget)  shift; _gate_forget "$@" ;;
     ""|-h|--help)
       echo "usage: snare gate -- <command>    check before running it (0 = clean)"
+      echo "       snare gate --once -- <command> [args...]  your terminal only; asks before running flagged code"
       echo "       snare gate allow [dir [branch]|url]  you looked, it is fine: allow what is flagged, on disk or incoming"
       echo "       snare gate allowed         what you have allowed"
       echo "       snare gate report          the last block, word for word, to paste into an agent or issue"

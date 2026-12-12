@@ -86,6 +86,23 @@ issues, or install a background process.
 The skill still needs the CLI above installed; it wraps snare, it does not
 replace it.
 
+### Run a flagged command once
+
+If a scan finds a likely false positive and you have reviewed the flagged files,
+run the exact command yourself in an interactive terminal:
+
+```bash
+snare gate --once -- npm run build
+```
+
+Snare scans first and asks you to type `RUN ONCE` before it executes a command
+with findings. This runs the supplied argv once and does not create an allow
+rule. If the scan cannot complete, the command stays blocked. This mode is
+refused under a detected coding-agent process; an agent cannot approve its own
+block. Do not use it to run code you have not reviewed. Snare deliberately does
+not auto-approve findings based on a risk score: a false negative is more
+dangerous than an extra human confirmation.
+
 ### Requirements
 
 **Required everywhere:** `bash`, `git`, `python3`, `gh` ([GitHub CLI](https://cli.github.com)).

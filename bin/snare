@@ -133,6 +133,7 @@ ${C_BLD}PREVENT${C_OFF}
   snare agents status | uninstall
   snare agents install --project [dir]   also this repo's CLAUDE.md, AGENTS.md and hook
   snare gate -- <command>       scan first; exit 0 means safe to run it
+  snare gate --once -- <command> [args...]  run in your terminal; asks before flagged code
   snare gate allow [dir [branch]|url]  you looked and it is yours: allow what was flagged,
                                 on disk or still incoming (asks per item)
   snare gate allowed | forget [dir|all]

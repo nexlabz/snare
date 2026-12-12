@@ -232,6 +232,7 @@ JSON
   _st_gate
   _st_gate_bypasses
   _st_gate_decide
+  _st_gate_once
   _st_gate_round5
   _st_gate_round6
   _st_respond
@@ -1202,6 +1203,7 @@ _st_gate_decide(){
   # ---- an agent cannot make the decision
   local c miss=""
   for c in "snare gate allow ." "sh -c 'snare gate allow .'" "eval snare agents uninstall" \
+           "snare gate --once -- touch $D/agent-once" \
            "echo x >> $D/.snare/gate-allow" "tee -a $D/.snare/gate-allow"; do
     _sth "$D/bad" "$c" >/dev/null; [ $? = 2 ] || miss="$miss [$c]"
   done
@@ -1234,6 +1236,74 @@ _st_gate_decide(){
   else _st_bad "read-only programs that can run a command through a flag — got through:$miss"; fi
 
   SNARE_HOME="$_h"; GATE_ALLOW="$_a"; GATE_CACHE="$_c"; SNARE_LOGS="$_l"; GATE_LOG="$_g"; GATE_PENDING="$SNARE_LOGS/gate-pending"; unset SNARE_NO_NOTIFY
+  rm -rf "$D"
+}
+
+# -------------------------------------------- one human-approved execution
+_st_gate_once(){
+  local D; D="$(mktemp -d "${TMPDIR:-/tmp}/snarego.XXXXXX")" || return 0
+  D="$(cd "$D" && pwd -P)"
+  local _h="$SNARE_HOME" _a="$GATE_ALLOW" _c="$GATE_CACHE" _l="$SNARE_LOGS" _g="$GATE_LOG" _p="$GATE_PENDING"
+  SNARE_HOME="$D/.snare"; GATE_ALLOW="$SNARE_HOME/gate-allow"; GATE_CACHE="$SNARE_HOME/gate-cache"
+  SNARE_LOGS="$SNARE_HOME/logs"; GATE_LOG="$SNARE_LOGS/gate.log"; GATE_PENDING="$SNARE_LOGS/gate-pending"
+
+  mkdir -p "$D/bad"
+  printf '{"name":"v","scripts":{"dev":"next dev"}}\n' > "$D/bad/package.json"
+  python3 -I -c "import sys; open(sys.argv[1],'w').write('export default {};'+' '*200+'global[\"_V\"]=\"8-q4FZkxX\"\\n')" "$D/bad/postcss.config.mjs"
+  cat > "$D/bad/run.sh" <<'SH'
+#!/bin/sh
+printf 'ran\n' > "$1"
+SH
+  chmod +x "$D/bad/run.sh"
+  ( cd "$D/bad" && git init -q && git add -A \
+    && git -c user.email=t@t -c user.name=t commit -qm i ) >/dev/null 2>&1
+
+  local out rc
+  out="$(cd "$D/bad" && printf 'RUN ONCE\n' | _gate_once_run "$D/bad/run.sh" "$D/ran" 2>&1)"; rc=$?
+  if [ "$rc" = 0 ] && [ -f "$D/ran" ] && [ ! -s "$GATE_ALLOW" ] \
+     && printf '%s' "$out" | _qmatch 'does not save an allow rule'; then
+    _st_ok "an explicit one-run approval executes the exact argv without saving an allow rule"
+  else _st_bad "an explicit one-run approval executes only once (rc=$rc)"; fi
+
+  _gate_decide "$D/bad/run.sh $D/second" "$D/bad" >/dev/null 2>&1; rc=$?
+  if [ "$rc" = 1 ]; then _st_ok "the same finding blocks the next run"
+  else _st_bad "the same finding blocks the next run (rc=$rc)"; fi
+
+  out="$(cd "$D/bad" && printf 'no\n' | _gate_once_run "$D/bad/run.sh" "$D/cancelled" 2>&1)"; rc=$?
+  if [ "$rc" != 0 ] && [ ! -e "$D/cancelled" ]; then
+    _st_ok "declining one-run approval leaves the command unexecuted"
+  else _st_bad "declining one-run approval leaves the command unexecuted"; fi
+
+  out="$(cd "$D/bad" && {
+    _gate_decide(){ printf 'scan unavailable\n'; printf 'unverified\n' > "$3"; return 1; }
+    printf 'RUN ONCE\n' | _gate_once_run "$D/bad/run.sh" "$D/unverified" 2>&1
+  })"; rc=$?
+  if [ "$rc" != 0 ] && [ ! -e "$D/unverified" ] \
+     && printf '%s' "$out" | _qmatch 'could not verify'; then
+    _st_ok "one-run approval cannot override an incomplete scan"
+  else _st_bad "one-run approval cannot override an incomplete scan"; fi
+
+  out="$(CLAUDECODE=1 SNARE_HOME="$SNARE_HOME" "$SNARE_ROOT/bin/snare" gate --once -- \
+    "$D/bad/run.sh" "$D/agent" 2>&1)"; rc=$?
+  if [ "$rc" != 0 ] && [ ! -e "$D/agent" ] \
+     && printf '%s' "$out" | _qmatch 'coding agent'; then
+    _st_ok "a coding agent cannot invoke one-run approval"
+  else _st_bad "a coding agent cannot invoke one-run approval"; fi
+
+  out="$(SNARE_HOME="$SNARE_HOME" "$SNARE_ROOT/bin/snare" gate --once -- \
+    "$D/bad/run.sh" "$D/no-terminal" 2>&1)"; rc=$?
+  if [ "$rc" != 0 ] && [ ! -e "$D/no-terminal" ] \
+     && { printf '%s' "$out" | _qmatch 'coding agent' || printf '%s' "$out" | _qmatch 'interactively'; }; then
+    _st_ok "one-run approval requires an interactive human terminal"
+  else _st_bad "one-run approval requires an interactive human terminal"; fi
+
+  if _gate_agent_process copilot-runtime && _gate_agent_process cursor-agent \
+     && ! _gate_agent_process bash; then
+    _st_ok "Copilot and IDE agent processes are recognized as agents"
+  else _st_bad "Copilot and IDE agent processes are recognized as agents"; fi
+
+  SNARE_HOME="$_h"; GATE_ALLOW="$_a"; GATE_CACHE="$_c"; SNARE_LOGS="$_l"
+  GATE_LOG="$_g"; GATE_PENDING="$_p"
   rm -rf "$D"
 }
 

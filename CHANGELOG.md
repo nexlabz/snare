@@ -7,6 +7,16 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [Unreleased]
+
+### Added — one human-approved gate run
+- `snare gate --once -- <command> [args...]` runs the exact argv in the
+  invoking terminal after scanning. Findings require a human to type `RUN
+  ONCE`; the approval is not saved, and an incomplete scan remains blocked.
+- The gate refuses this mode under detected coding-agent processes, and the
+  shell hook refuses attempts by agents to invoke it. No risk-score-based
+  automatic approvals are introduced.
+
 ## [1.9.0] — 2026-11-07
 
 ### Changed — `snare update` finishes the job
