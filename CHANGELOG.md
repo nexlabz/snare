@@ -7,6 +7,14 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.6] — 2026-12-21
+
+### Security — the agent check cannot be emptied
+- **The agent markers are checked literally again.** 1.9.5 moved them into a
+  shared list; had that list ever been empty, the check would have passed
+  everything. The gate now tests the four known markers directly and treats
+  the list as additions only. Selftest covers an empty list.
+
 ## [1.9.5] — 2026-12-21
 
 ### Fixed — the "Show details" window is yours to type in
