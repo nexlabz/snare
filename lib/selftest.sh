@@ -1107,6 +1107,7 @@ _st_alert(){
   grep -q '^unset .*CLAUDECODE' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script keeps the agent's markers"
   # Control: the markers still mean "agent" to the gate itself.
   ( CLAUDECODE=1; export CLAUDECODE; _gate_under_agent ) || why="${why:+$why; }the gate no longer refuses an agent by its markers"
+  # shellcheck disable=SC2034  # read by _gate_under_agent
   ( SNARE_AGENT_ENV=""; CLAUDECODE=1; export CLAUDECODE; _gate_under_agent ) || why="${why:+$why; }an empty marker list switched the agent check off"
   grep -q "Terminal .*show-report.command" "$D/open" 2>/dev/null || why="${why:+$why; }Show details opened no terminal"
   grep -q 'gate report' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script does not show the report"
