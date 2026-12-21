@@ -1080,11 +1080,14 @@ _st_alert(){
   local D; D="$(mktemp -d "${TMPDIR:-/tmp}/snareal.XXXXXX")" || return 0
   D="$(cd "$D" && pwd)"; mkdir -p "$D/bin" "$D/home/logs"
   printf '#!/bin/bash\ncat >> "%s/src"; printf "%%s\\n" "$@" >> "%s/args"; echo x >> "%s/calls"; sleep 1; echo details\n' "$D" "$D" "$D" > "$D/bin/osascript"
-  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/open"\n' "$D" > "$D/bin/open"
+  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/open"\n[ -z "${CLAUDECODE:-}${GEMINI_CLI:-}" ] || echo leaked >> "%s/leak"\n' "$D" "$D" > "$D/bin/open"
   chmod +x "$D/bin/osascript" "$D/bin/open"
   local evil='blocked echo " & (do shell script "touch '"$D"'/pwned") & "'
   (
     unset SNARE_NO_NOTIFY
+    # #79: the hook runs inside the agent, so its markers are in our
+    # environment; the terminal "Show details" opens must not get them.
+    export CLAUDECODE=1 GEMINI_CLI=1
     PATH="$D/bin:$PATH"; SNARE_HOME="$D/home"; SNARE_LOGS="$D/home/logs"; SNARE_OS=macos
     export PATH SNARE_HOME
     # A stale lock naming a live pid that is not an alert must not hide it,
@@ -1100,13 +1103,17 @@ _st_alert(){
   grep -q 'do shell script' "$D/src" 2>/dev/null && why="the message reached AppleScript source"
   grep -q 'do shell script' "$D/args" 2>/dev/null || why="${why:+$why; }the message was not passed as an argument"
   [ -e "$D/pwned" ] && why="${why:+$why; }the injected command ran"
+  [ ! -e "$D/leak" ] || why="${why:+$why; }the details terminal inherited the agent's markers"
+  grep -q '^unset .*CLAUDECODE' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script keeps the agent's markers"
+  # Control: the markers still mean "agent" to the gate itself.
+  ( CLAUDECODE=1; export CLAUDECODE; _gate_under_agent ) || why="${why:+$why; }the gate no longer refuses an agent by its markers"
   grep -q "Terminal .*show-report.command" "$D/open" 2>/dev/null || why="${why:+$why; }Show details opened no terminal"
   grep -q 'gate report' "$D/home/show-report.command" 2>/dev/null || why="${why:+$why; }the details script does not show the report"
   [ "$(SNARE_ALERT_TIMEOUT='a[$(touch '"$D"'/arith)]' _snare_alert_timeout 2>/dev/null)" = 900 ] && [ ! -e "$D/arith" ] || why="${why:+$why; }SNARE_ALERT_TIMEOUT was evaluated"
   [ "$(cat "$D/victim" 2>/dev/null)" = keep ] || why="${why:+$why; }the details script was written through a link"
   [ "$(grep -c . "$D/calls" 2>/dev/null)" = 2 ] || why="${why:+$why; }expected 1 dialog + 1 notification, got $(grep -c . "$D/calls" 2>/dev/null) calls"
   if [ -z "$why" ]; then
-    _st_ok "a block alert passes its text as data, opens the report in a terminal, and a stale lock cannot hide it"
+    _st_ok "a block alert passes its text as data, opens the report in a terminal a person can use, and a stale lock cannot hide it"
   else
     _st_bad "block alert: $why"
   fi

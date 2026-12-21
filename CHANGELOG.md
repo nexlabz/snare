@@ -7,6 +7,19 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.5] — 2026-12-21
+
+### Fixed — the "Show details" window is yours to type in
+- **`snare respond` was refused in the window that told you to run it.** The
+  alert is started from inside the coding agent, and the terminal it opened
+  inherited the agent's markers, so snare answered "has to be run by a
+  person" to the person ([#79](https://github.com/nexlabz/snare/issues/79)).
+  Measured on macOS: the opened window saw `CLAUDECODE` and
+  `CLAUDE_CODE_ENTRYPOINT`; after the fix it sees neither. If Terminal was
+  first started by an alert, quit it once (Cmd+Q) after updating.
+- **Control:** an agent running the same commands is still refused, by its
+  markers, its ancestry and its missing terminal. Selftest covers both.
+
 ## [1.9.4] — 2026-12-12
 
 ### Security — the alert timeout is a number, nothing else
