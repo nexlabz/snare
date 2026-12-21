@@ -1557,7 +1557,8 @@ _gate_report(){
 # a README talked into "just allow it". It cannot stop a process that is
 # already hostile and running its own code here; nothing in snare can.
 _gate_under_agent(){
-  [ -n "${CLAUDECODE:-}${CLAUDE_CODE_ENTRYPOINT:-}${CODEX_SANDBOX:-}${GEMINI_CLI:-}" ] && return 0
+  local v
+  for v in $SNARE_AGENT_ENV; do [ -n "${!v:-}" ] && return 0; done
   local p=$$ l comm n=0
   while [ "$n" -lt 25 ] && [ "${p:-0}" -gt 1 ] 2>/dev/null; do
     l="$(ps -o ppid=,comm= -p "$p" 2>/dev/null)" || break

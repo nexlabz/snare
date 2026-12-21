@@ -407,6 +407,25 @@ _snare_alert_text(){ # $1=message → one line, printable, at most 300 chars
   printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' ' ' | cut -c1-300
 }
 
+# What a coding agent leaves in the environment of everything it starts. The
+# gate reads these to refuse an agent (_gate_under_agent); the alert must not
+# hand them on. The alert is started by the hook, inside the agent, and the
+# terminal it opened inherited them, so the person who clicked "Show details"
+# was told "has to be run by a person" in the very window that invited them
+# to type (#79). Worse, a Terminal first started that way kept them for every
+# later window.
+SNARE_AGENT_ENV="CLAUDECODE CLAUDE_CODE_ENTRYPOINT CODEX_SANDBOX GEMINI_CLI"
+
+# Runs "$@" as a person's process would see it: without the agent markers.
+# Only for what a person asked for by clicking the alert. An agent gains
+# nothing by calling this: its ancestry and its missing terminal still give
+# it away, and it could always have unset the variables itself.
+_snare_as_person(){
+  local v a=()
+  for v in $SNARE_AGENT_ENV; do a+=(-u "$v"); done
+  env "${a[@]}" "$@"
+}
+
 # Writes the script the "Show details" button runs. $1=report|guard. Prints its path.
 # Nothing from the alert goes into it: it only runs this install's own snare.
 _snare_details_script(){
@@ -421,6 +440,8 @@ _snare_details_script(){
   {
     echo '#!/bin/bash'
     echo 'clear'
+    # A person clicked to get here. See SNARE_AGENT_ENV.
+    echo "unset $SNARE_AGENT_ENV"
     printf 'SNARE=%q\n' "$snare"
     if [ "$kind" = guard ]; then
       cat <<'EOS'
@@ -460,17 +481,17 @@ EOS
 _snare_open_terminal(){
   local f="$1" t
   case "$SNARE_OS" in
-    macos) open -a Terminal "$f" >/dev/null 2>&1 ;;
+    macos) _snare_as_person open -a Terminal "$f" >/dev/null 2>&1 ;;
     linux|wsl)
       for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal kitty alacritty foot xterm; do
         command -v "$t" >/dev/null 2>&1 || continue
         # Argument-vector forms only: xfce4-terminal's -e takes ONE string and
         # re-parses it, which splits a path with a space in it.
         case "$t" in
-          gnome-terminal) "$t" -- "$f" >/dev/null 2>&1 & ;;
-          xfce4-terminal) "$t" -x "$f" >/dev/null 2>&1 & ;;
-          kitty|foot)     "$t" "$f" >/dev/null 2>&1 & ;;
-          *)              "$t" -e "$f" >/dev/null 2>&1 & ;;
+          gnome-terminal) _snare_as_person "$t" -- "$f" >/dev/null 2>&1 & ;;
+          xfce4-terminal) _snare_as_person "$t" -x "$f" >/dev/null 2>&1 & ;;
+          kitty|foot)     _snare_as_person "$t" "$f" >/dev/null 2>&1 & ;;
+          *)              _snare_as_person "$t" -e "$f" >/dev/null 2>&1 & ;;
         esac
         return 0
       done
@@ -576,7 +597,11 @@ snare_desktop_notify(){ # $1=message  [$2=report|guard: offer "Show details"]
         # hook's process group must not take it down with it: start it in its
         # own session. Message and kind travel as arguments.
         if command -v python3 >/dev/null 2>&1; then
-          SNARE_HOME="$SNARE_HOME" python3 -I -c 'import os,sys
+          # env directly, not _snare_as_person: a backgrounded function is a
+          # subshell, and $! must be the worker itself for the lock below.
+          local v scrub=()
+          for v in $SNARE_AGENT_ENV; do scrub+=(-u "$v"); done
+          SNARE_HOME="$SNARE_HOME" env "${scrub[@]}" python3 -I -c 'import os,sys
 try: os.setsid()
 except OSError: pass
 os.execv(sys.argv[1], sys.argv[1:])' /bin/bash -c '. "$1"; _snare_alert_worker "$2" "$3" "$4" "$5"' _ \
