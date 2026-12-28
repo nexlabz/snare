@@ -116,6 +116,21 @@ git() {
   fi
   command git "\$@"
 }
+
+# "snare shield status" runs as its own program and cannot see this shell's
+# functions, so it used to say "not active" when the shield was working. This
+# tells it what is loaded here. Every other snare command runs unchanged.
+snare() {
+  if [ "\${1:-}" = shield ] && { [ -z "\${2:-}" ] || [ "\${2:-}" = status ]; }; then
+    if typeset -f npm >/dev/null 2>&1 && typeset -f snare_shield_guard >/dev/null 2>&1; then
+      SNARE_SHIELD_LOADED=1 command snare "\$@"
+    else
+      SNARE_SHIELD_LOADED=0 command snare "\$@"
+    fi
+    return \$?
+  fi
+  command snare "\$@"
+}
 $SHIELD_END
 SNIPPET
 }
@@ -194,13 +209,28 @@ PY
 
 _shield_status(){
   local rc; rc="$(_shield_rc)"
-  if grep -qF "$SHIELD_BEGIN" "$rc" 2>/dev/null; then
-    grn "  shield: installed in $rc"
-    case "$(type npm 2>/dev/null | head -1)" in
-      *function*) grn "  active in this shell" ;;
-      *) ylw "  installed but not active in this shell — run: source $rc" ;;
-    esac
-  else
+  if ! grep -qF "$SHIELD_BEGIN" "$rc" 2>/dev/null; then
     ylw "  shield: not installed (snare shield install)"
+    return 0
   fi
+  grn "  shield: installed in $rc"
+  local cur new stale=0
+  cur="$(sed -n "/^${SHIELD_BEGIN}\$/,/^${SHIELD_END}\$/p" "$rc" 2>/dev/null)"
+  new="$(_shield_snippet)"
+  [ "$cur" = "$new" ] || stale=1
+  # snare is its own process: it cannot see the caller's shell functions. The
+  # installed block's "snare" function looks and tells us. It only changes the
+  # wording here; nothing is decided on it.
+  case "${SNARE_SHIELD_LOADED:-}" in
+    1) grn "  active in this shell" ;;
+    0) ylw "  installed but not active in this shell — run: source $rc" ;;
+    *) if [ "$stale" = 1 ]; then
+         ylw "  cannot tell if it is active: the installed shield is from an older version"
+       else
+         ylw "  cannot tell if it is active from here — open a new shell and ask again"
+       fi
+       dim "    check by hand: type npm   (\"function\" means the shield is active)" ;;
+  esac
+  [ "$stale" = 1 ] && dim "    refresh it: snare shield install, then open a new shell"
+  return 0
 }

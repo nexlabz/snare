@@ -7,6 +7,16 @@ because that is the failure that matters most in a scanner.
 `snare version` shows your version and commit. `snare update --check` compares
 commits, not just version numbers.
 
+## [1.9.7] — 2026-12-28
+
+### Fixed — `snare shield status` no longer says "not active" when it is
+- **The status now reflects your shell.** snare runs as its own program and
+  cannot see your shell's functions, so it reported the shield as inactive
+  even while it was working (first seen on Git Bash, true everywhere). The
+  shield block now includes a small `snare` function that tells the status
+  command what is loaded. When it cannot tell, it says so and shows how to
+  check by hand. Closes #82.
+
 ## [1.9.6] — 2026-12-21
 
 ### Security — the agent check cannot be emptied
