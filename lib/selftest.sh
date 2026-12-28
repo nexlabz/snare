@@ -242,6 +242,7 @@ JSON
   _st_allow_incoming
   _st_deps
   _st_shield_fallback
+  _st_shield_status
 
   if [ "$keep" = 1 ]; then dim "  kept: $T"; else rm -rf "$T"; fi
 
@@ -1038,6 +1039,38 @@ _st_shield_fallback(){
     _st_ok  "the shell shield still runs npm when its helper is dropped"
   else
     _st_bad "the shell shield still runs npm when its helper is dropped (got: $out)"
+  fi
+  rm -rf "$d"
+}
+
+# ------------------------------------------ shield status must see the caller's shell
+# snare runs as its own process, so "snare shield status" could never see the
+# npm function and always said "not active". The block's snare function tells it.
+_st_shield_status(){
+  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/snareshield.XXXXXX")" || return 0
+  _shield_snippet > "$d/snippet.sh"
+  printf '#!/bin/sh\necho "${SNARE_SHIELD_LOADED:-unset} $*"\n' > "$d/snare"; chmod +x "$d/snare"
+  local a b c e
+  a="$(PATH="$d:$PATH" bash -c ". '$d/snippet.sh'; snare shield status" 2>&1)"
+  b="$(PATH="$d:$PATH" bash -c ". '$d/snippet.sh'; unset -f npm; snare shield" 2>&1)"
+  c="$(PATH="$d:$PATH" bash -c ". '$d/snippet.sh'; snare gate report" 2>&1)"
+  e="$(PATH="$d:$PATH" bash -uc ". '$d/snippet.sh'; snare" 2>&1)"
+  if [ "$a" = "1 shield status" ] && [ "$b" = "0 shield" ] \
+     && [ "$c" = "unset gate report" ] && [ "$e" = "unset " ]; then
+    _st_ok  "shield status is told what the calling shell has loaded"
+  else
+    _st_bad "shield status is told what the calling shell has loaded (got: $a | $b | $c | $e)"
+  fi
+  mkdir -p "$d/home"; { echo; _shield_snippet; } > "$d/home/.bashrc"
+  a="$(HOME="$d/home" SHELL=/bin/bash SNARE_SHIELD_LOADED=1 _shield_status 2>&1)"
+  b="$(HOME="$d/home" SHELL=/bin/bash SNARE_SHIELD_LOADED='' _shield_status 2>&1)"
+  case "$a" in *"active in this shell"*) : ;; *) a=BAD ;; esac
+  case "$a" in *"not active"*) a=BAD ;; esac
+  case "$b" in *"not active"*|*"  active in this shell"*) b=BAD ;; esac
+  if [ "$a" != BAD ] && [ "$b" != BAD ]; then
+    _st_ok  "shield status says active only when it was told so"
+  else
+    _st_bad "shield status says active only when it was told so"
   fi
   rm -rf "$d"
 }
